@@ -1,9 +1,5 @@
 ﻿using System.Diagnostics;
-using System.Drawing;
-using System.Runtime.InteropServices;
 using Windows.Win32;
-using Windows.Win32.Graphics.Gdi;
-using Windows.Win32.UI.Input.KeyboardAndMouse;
 
 namespace MrCapitalQ.XboxModeCli;
 
@@ -15,7 +11,7 @@ internal class XboxModeHelper
 
     public static async Task<bool> SetXboxModeAsync(bool isActive, CancellationToken cancellationToken = default)
     {
-        if (await IsXboxModeAsync(cancellationToken) == isActive)
+        if (XboxModeInterop.IsActive == isActive)
         {
             Console.WriteLine($"XBOX mode is already {(isActive ? "activated" : "deactivated")}. No action needed.");
             return true;
@@ -26,11 +22,11 @@ internal class XboxModeHelper
         while (!cancellationToken.IsCancellationRequested)
         {
             Console.WriteLine($"{(isActive ? "Activating" : "Deactivating")} XBOX mode (attempt {attempt + 1} of {maxAttempts}).");
-            await ToggleXboxModeAsync(cancellationToken);
+            XboxModeInterop.Set(isActive);
 
             await Task.Delay(250, cancellationToken);
 
-            if (await IsXboxModeAsync(cancellationToken) == isActive)
+            if (XboxModeInterop.IsActive == isActive)
             {
                 Console.WriteLine($"XBOX mode {(isActive ? "activated" : "deactivated")}.");
                 return true;
@@ -43,43 +39,6 @@ internal class XboxModeHelper
 
         Console.WriteLine($"XBOX mode failed to {(isActive ? "activate" : "deactivate")} after {maxAttempts} attempts.");
         return false;
-    }
-
-    public static async Task<bool> IsXboxModeAsync(CancellationToken cancellationToken = default)
-        => await GetXboxModeInfoAsync(cancellationToken) is not null;
-
-    public static async Task ToggleXboxModeAsync(CancellationToken cancellationToken = default)
-    {
-        Console.WriteLine("Toggling Xbox mode (Win+F11)...");
-
-        PInvoke.keybd_event((byte)VIRTUAL_KEY.VK_LWIN, 0, 0, 0);
-        PInvoke.keybd_event((byte)VIRTUAL_KEY.VK_F11, 0, 0, 0);
-
-        await Task.Delay(250, cancellationToken);
-
-        PInvoke.keybd_event((byte)VIRTUAL_KEY.VK_F11, 0, KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP, 0);
-        PInvoke.keybd_event((byte)VIRTUAL_KEY.VK_LWIN, 0, KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP, 0);
-    }
-
-    public static async Task<XboxModeInfo?> GetXboxModeInfoAsync(CancellationToken cancellationToken = default)
-    {
-        var windows = await GetXboxAppWindowsAsync(cancellationToken);
-        foreach (var windowHandle in windows)
-        {
-            // If the XBOX window is the same size as the monitor it's on, then assume it to be in XBOX mode. This does
-            // not result in a false positive for the UWP-based app when it's in fullscreen mode (via regular F11)
-            // because it doesn't seem to be a top-level window.
-            if (PInvoke.GetWindowRect(new(windowHandle), out var windowRect))
-            {
-                var monitorHandle = PInvoke.MonitorFromWindow(new(windowHandle), MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST);
-                var monitorSize = GetMonitorSize(monitorHandle);
-
-                if (monitorSize.HasValue && windowRect.Size == monitorSize)
-                    return new XboxModeInfo(windowHandle, monitorHandle, monitorSize.Value);
-            }
-        }
-
-        return null;
     }
 
     public static async Task<IEnumerable<nint>> GetXboxAppWindowsAsync(CancellationToken cancellationToken = default)
@@ -108,16 +67,4 @@ internal class XboxModeHelper
 
         return result.AsReadOnly();
     }
-
-    private unsafe static Size? GetMonitorSize(nint monitorHandle)
-    {
-        var monitorInfoEx = new MONITORINFOEXW();
-        monitorInfoEx.monitorInfo.cbSize = (uint)Marshal.SizeOf<MONITORINFOEXW>();
-        if (PInvoke.GetMonitorInfo(new(monitorHandle), (MONITORINFO*)&monitorInfoEx) == 0)
-            return null;
-
-        return monitorInfoEx.monitorInfo.rcMonitor.Size;
-    }
-
-    public record XboxModeInfo(nint WindowHandle, nint MonitorHandle, Size MonitorSize);
 }

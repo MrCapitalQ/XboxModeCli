@@ -14,7 +14,19 @@ internal static class CommandActions
 
         Console.WriteLine($"{(isActive ? "Activating" : "Deactivating")} XBOX mode...");
 
-        if (isActive == await XboxModeHelper.IsXboxModeAsync(cancellationToken))
+        if (!XboxModeInterop.IsSupported)
+        {
+            Console.WriteLine("XBOX mode is not supported on this system.");
+            return 1;
+        }
+
+        if (!XboxModeInterop.CanSet)
+        {
+            Console.WriteLine("XBOX mode cannot be activated or deactivated.");
+            return 1;
+        }
+
+        if (isActive == XboxModeInterop.IsActive)
         {
             Console.WriteLine($"XBOX mode is already {(isActive ? "activated" : "deactivated")}. No action needed.");
             return 0;
@@ -49,10 +61,7 @@ internal static class CommandActions
             postCommandTasks.Add(ExecuteActionWithDelayAsync(() =>
                 {
                     Console.WriteLine("Moving mouse pointer offscreen.");
-                    if (XboxModeHelper.GetXboxModeInfoAsync(cancellationToken).Result is { } xboxModeInfo)
-                    {
-                        PInvoke.SetCursorPos(xboxModeInfo.MonitorSize.Width, xboxModeInfo.MonitorSize.Height);
-                    }
+                    PointerHelper.MovePointerToScreenCorner();
 
                     return Task.CompletedTask;
                 },
