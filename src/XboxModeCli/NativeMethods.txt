@@ -1,14 +1,12 @@
-MONITORINFOEXW
-VIRTUAL_KEY
+DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+SYSTEM_METRICS_INDEX
 WM_CLOSE
 
 EnumChildWindows
 EnumWindows
-GetMonitorInfo
-GetWindowRect
+GetSystemMetrics
 GetWindowThreadProcessId
 IsWindowVisible
-keybd_event
-MonitorFromWindow
 PostMessage
-SetCursorPos
+SetPhysicalCursorPos
+SetProcessDpiAwarenessContext
